@@ -62,14 +62,15 @@
 
 建置步驟：
 
-1. 開啟 **Developer Command Prompt for VS**（或 x64 Native Tools Command Prompt）。
+1. 開啟 **x64 Native Tools Command Prompt for VS**。
+   > 一般的「Developer Command Prompt for VS」預設是 32 位元（x86）環境，用它建置出來的是 **32 位元**程式；要 64 位元版請務必用 x64 Native Tools。`build.bat` 會顯示目前的目標架構，不是 x64 時會提出警告。
 2. 切換到專案資料夾，執行：
 
    ```bat
    build.bat
    ```
 
-3. 成功後會產生 `SapiTtsTool.exe`。建置時使用 `/MT` 靜態連結 C++ 執行階段，執行時不需要另外安裝 Visual C++ Redistributable。
+3. 成功後會產生 `SapiTtsTool.exe`。執行後可在「工作管理員」確認位元數：程式名稱後面沒有「(32 位元)」就是 64 位元版。建置時使用 `/MT` 靜態連結 C++ 執行階段，執行時不需要另外安裝 Visual C++ Redistributable。
 
 > **注意位元數**：SAPI 發音人分 32 位元與 64 位元兩套註冊。用 x64 命令提示字元建置的程式只看得到 64 位元的發音人，x86 則只看得到 32 位元的。本專案的 `.reg` 檔兩套都會註冊；使用 NaturalVoiceSAPIAdapter 時請安裝與本程式相同位元數的版本（建議兩個都裝）。
 
