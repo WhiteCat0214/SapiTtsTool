@@ -1,0 +1,73 @@
+Windows Registry Editor Version 5.00
+
+; === 64 位元軟體支援 (Yating 雅婷) ===
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
+@="Microsoft Yating - Chinese (Traditional, Taiwan)"
+"404"="Microsoft Yating - Chinese (Traditional, Taiwan)"
+"CLSID"="{179F3D56-1B0B-42B2-A962-59B7EF59FE1B}"
+"LangDataPath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,53,00,54,00,54,00,53,00,4c,00,6f,00,63,00,7a,00,68,00,54,00,57,00,2e,00,64,00,61,00,74,00,00,00
+"VoicePath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,31,00,30,00,32,00,38,00,59,00,61,00,74,00,69,00,6e,00,67,00,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM\Attributes]
+"Age"="Adult"
+"DataVersion"="11.0.2013.1022"
+"Gender"="Female"
+"Language"="404"
+"Name"="Microsoft Yating"
+"SharedPronEngine"=""
+"Vendor"="Microsoft"
+"Version"="11.0"
+
+; === 64 位元軟體支援 (Zhiwei 志偉) ===
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
+@="Microsoft Zhiwei - Chinese (Traditional, Taiwan)"
+"404"="Microsoft Zhiwei - Chinese (Traditional, Taiwan)"
+"CLSID"="{179F3D56-1B0B-42B2-A962-59B7EF59FE1B}"
+"LangDataPath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,53,00,54,00,54,00,53,00,4c,00,6f,00,63,00,7a,00,68,00,54,00,57,00,2e,00,64,00,61,00,74,00,00,00
+"VoicePath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,31,00,30,00,32,00,38,00,5a,00,68,00,69,00,77,00,65,00,69,00,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM\Attributes]
+"Age"="Adult"
+"DataVersion"="11.0.2013.1022"
+"Gender"="Male"
+"Language"="404"
+"Name"="Microsoft Zhiwei"
+"SharedPronEngine"=""
+"Vendor"="Microsoft"
+"Version"="11.0"
+
+; === 32 位元軟體支援 (Yating 雅婷) ===
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
+@="Microsoft Yating - Chinese (Traditional, Taiwan)"
+"404"="Microsoft Yating - Chinese (Traditional, Taiwan)"
+"CLSID"="{179F3D56-1B0B-42B2-A962-59B7EF59FE1B}"
+"LangDataPath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,53,00,54,00,54,00,53,00,4c,00,6f,00,63,00,7a,00,68,00,54,00,57,00,2e,00,64,00,61,00,74,00,00,00
+"VoicePath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,31,00,30,00,32,00,38,00,59,00,61,00,74,00,69,00,6e,00,67,00,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM\Attributes]
+"Age"="Adult"
+"DataVersion"="11.0.2013.1022"
+"Gender"="Female"
+"Language"="404"
+"Name"="Microsoft Yating"
+"SharedPronEngine"=""
+"Vendor"="Microsoft"
+"Version"="11.0"
+
+; === 32 位元軟體支援 (Zhiwei 志偉) ===
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
+@="Microsoft Zhiwei - Chinese (Traditional, Taiwan)"
+"404"="Microsoft Zhiwei - Chinese (Traditional, Taiwan)"
+"CLSID"="{179F3D56-1B0B-42B2-A962-59B7EF59FE1B}"
+"LangDataPath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,53,00,54,00,54,00,53,00,4c,00,6f,00,63,00,7a,00,68,00,54,00,57,00,2e,00,64,00,61,00,74,00,00,00
+"VoicePath"=hex(2):25,00,77,00,69,00,6e,00,64,00,69,00,72,00,25,00,5c,00,53,00,70,00,65,00,65,00,63,00,68,00,5f,00,4f,00,6e,00,65,00,43,00,6f,00,72,00,65,00,5c,00,45,00,6e,00,67,00,69,00,6e,00,65,00,73,00,5c,00,54,00,54,00,53,00,5c,00,7a,00,68,00,2d,00,54,00,57,00,5c,00,4d,00,31,00,30,00,32,00,38,00,5a,00,68,00,69,00,77,00,65,00,69,00,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM\Attributes]
+"Age"="Adult"
+"DataVersion"="11.0.2013.1022"
+"Gender"="Male"
+"Language"="404"
+"Name"="Microsoft Zhiwei"
+"SharedPronEngine"=""
+"Vendor"="Microsoft"
+"Version"="11.0"

@@ -46,6 +46,7 @@
 | `resource.rc` / `resource.res` / `app.ico` | 圖示資源 |
 | `build.bat` | 建置腳本 |
 | `Unlock_TW_Voices.reg` | 解鎖台灣 OneCore 發音人的登錄檔（見下方「發音人擴充」） |
+| `Unlock_TW_Voices_Remove.reg` | 移除解鎖台灣 OneCore 發音人的登錄檔（見下方「發音人擴充」） |
 
 建置步驟：
 
