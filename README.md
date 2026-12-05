@@ -40,7 +40,7 @@
 
 ## 下載
 
-到 [Releases](../../releases) 下載最新的 `SapiTtsTool-vX.Y.Z-win-x64.zip`，解壓縮後直接執行 `SapiTtsTool.exe`（免安裝）。壓縮檔內含主程式與發音人擴充用的登錄檔：
+到 [Releases](https://github.com/WhiteCat0214/SapiTtsTool/releases) 下載最新的 `SapiTtsTool-vX.Y.Z-win-x64.zip`，解壓縮後直接執行 `SapiTtsTool.exe`（免安裝）。壓縮檔內含主程式與發音人擴充用的登錄檔：
 
 | 檔案 | 說明 |
 | --- | --- |
@@ -208,5 +208,6 @@ Windows Registry Editor Version 5.00
 
 本專案以 [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)（GPL-3.0）授權釋出，完整條款請見專案內的 `LICENSE` 檔案。
 
+- [SapiTtsTool](https://github.com/WhiteCat0214/SapiTtsTool) (本專案)
 - [VB-CABLE Driver（VB-Audio）](https://vb-audio.com/Cable/)
 - [NaturalVoiceSAPIAdapter](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter)（MIT License）
