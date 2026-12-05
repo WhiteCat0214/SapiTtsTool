@@ -10,7 +10,7 @@
 ```
 
 ## 程式截圖
-<img width="591" height="692" alt="SAPI虛擬麥克風語音輸出工具" src="https://github.com/user-attachments/assets/8ba1dc4e-b0aa-4094-be6f-9a1eeac2e410" />
+<img width="591" height="692" alt="SAPI虛擬麥克風語音輸出工具" src="https://github.com/user-attachments/assets/3f865e8d-888d-41be-9983-78a47fbff4c4" />
 
 ## 功能
 
