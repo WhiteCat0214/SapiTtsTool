@@ -36,7 +36,19 @@
 - [VB-CABLE Driver](https://vb-audio.com/Cable/)（虛擬音效線）
 - 要自行編譯時：Visual Studio（含 C++ 桌面開發工具，需要 `cl.exe` 與 `rc.exe`）
 
-## 取得與建置
+## 下載
+
+到 [Releases](../../releases) 下載最新的 `SapiTtsTool-vX.Y.Z-win-x64.zip`，解壓縮後直接執行 `SapiTtsTool.exe`（免安裝）。壓縮檔內含主程式與發音人擴充用的登錄檔：
+
+| 檔案 | 說明 |
+| --- | --- |
+| `SapiTtsTool.exe` | 主程式 |
+| `Unlock_TW_Voices.reg` | 解鎖台灣 OneCore 發音人（雅婷、志偉）為 SAPI 發音人 |
+| `Unlock_TW_Voices_Remove.reg` | 移除上述項目（還原用） |
+
+> 程式未經數位簽章，第一次執行時 Windows SmartScreen 可能出現警告，請選「其他資訊 → 仍要執行」。
+
+## 自行建置
 
 專案檔案：
 
@@ -46,7 +58,7 @@
 | `resource.rc` / `resource.res` / `app.ico` | 圖示資源 |
 | `build.bat` | 建置腳本 |
 | `Unlock_TW_Voices.reg` | 解鎖台灣 OneCore 發音人的登錄檔（見下方「發音人擴充」） |
-| `Unlock_TW_Voices_Remove.reg` | 移除解鎖台灣 OneCore 發音人的登錄檔（見下方「發音人擴充」） |
+| `Unlock_TW_Voices_Remove.reg` | 上述登錄檔的還原檔 |
 
 建置步驟：
 
@@ -57,7 +69,7 @@
    build.bat
    ```
 
-3. 成功後會產生 `SapiTtsTool.exe`。
+3. 成功後會產生 `SapiTtsTool.exe`。建置時使用 `/MT` 靜態連結 C++ 執行階段，執行時不需要另外安裝 Visual C++ Redistributable。
 
 > **注意位元數**：SAPI 發音人分 32 位元與 64 位元兩套註冊。用 x64 命令提示字元建置的程式只看得到 64 位元的發音人，x86 則只看得到 32 位元的。本專案的 `.reg` 檔兩套都會註冊；使用 NaturalVoiceSAPIAdapter 時請安裝與本程式相同位元數的版本（建議兩個都裝）。
 
@@ -111,10 +123,16 @@ Windows 設定裡下載的「語音」屬於 OneCore 發音人，預設只有內
 3. 對 `Unlock_TW_Voices.reg` 按兩下，在 UAC 與登錄編輯程式的確認視窗按「是」（需要系統管理員權限）。
 4. 重新開啟本程式，發音人清單就會出現 `Microsoft Yating - Chinese (Traditional, Taiwan)` 與 `Microsoft Zhiwei - Chinese (Traditional, Taiwan)`。
 
-**如何還原：** 在登錄編輯程式刪除下列四個機碼，或另存成 `.reg` 檔後執行：
+**如何還原：** 執行附件的 `Unlock_TW_Voices_Remove.reg`（同樣需要系統管理員權限），或在登錄編輯程式手動刪除下列四個機碼：
 
-1. 對 `Unlock_TW_Voices_Remove.reg` 按兩下，在 UAC 與登錄編輯程式的確認視窗按「是」（需要系統管理員權限）。
-2. 重新開啟本程式，發音人清單就會移除 `Microsoft Yating - Chinese (Traditional, Taiwan)` 與 `Microsoft Zhiwei - Chinese (Traditional, Taiwan)`。
+```reg
+Windows Registry Editor Version 5.00
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
+[-HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
+[-HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
+```
 
 > ⚠️ 這是直接修改系統登錄檔的做法，不是 Microsoft 官方支援的用法。執行前建議先建立系統還原點或備份登錄檔；Windows 更新後也有可能失效。
 

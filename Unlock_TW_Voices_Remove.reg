@@ -1,6 +1,13 @@
 Windows Registry Editor Version 5.00
 
+; Removes the SAPI voice entries added by Unlock_TW_Voices.reg
+; (Microsoft Yating / Microsoft Zhiwei, zh-TW OneCore voices), 64-bit and 32-bit.
+; The voice data files under %windir%\Speech_OneCore are NOT touched.
+
+; --- 64-bit ---
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
+
+; --- 32-bit ---
 [-HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_YatingM]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Speech\Voices\Tokens\MSTTS_V110_zhTW_ZhiweiM]
