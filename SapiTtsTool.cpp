@@ -749,6 +749,15 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         if ((GetKeyState(VK_SHIFT) & 0x8000) == 0) {
             return 0;
         }
+    } else if (msg == WM_KEYDOWN && wParam == 'A' &&
+               (GetKeyState(VK_CONTROL) & 0x8000) &&
+               !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {
+        // Ctrl+A：全選 (多行 EDIT 控制項本身不支援這個快捷鍵)
+        SendMessage(hwnd, EM_SETSEL, 0, -1);
+        return 0;
+    } else if (msg == WM_CHAR && wParam == 0x01) {
+        // Ctrl+A 產生的控制字元，吃掉以免發出提示音
+        return 0;
     } else if (msg == WM_NCDESTROY) {
         RemoveWindowSubclass(hwnd, EditSubclassProc, uIdSubclass);
     }
@@ -1083,7 +1092,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         SendMessage(hSliderVol, TBM_SETPOS, TRUE, 100);
 
         // ---- 分類框 4：輸入要朗讀的文字 ----
-        MakeLabel(L"Enter 發話或停止 / Shift+Enter 換行 / Ctrl+Q 清除", 30, 474, 529, 22);
+        MakeLabel(L"Enter 發話或停止 / Shift+Enter 換行 / Ctrl+A 全選 / Ctrl+Q 清除", 30, 474, 529, 22);
         hEditText = CreateWindowW(L"EDIT", L"你好，這是一段同時傳送到麥克風與耳機的語音。",
             WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | ES_NOHIDESEL,
             S(30), S(500), S(529), S(76), hwnd, (HMENU)IDC_EDIT_TEXT, nullptr, nullptr);
