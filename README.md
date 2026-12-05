@@ -2,13 +2,14 @@
 
 一個 Windows 小工具：把你輸入的文字用 **SAPI 語音**朗讀出來，並送到 **VB-CABLE 虛擬音效線**，讓 Discord、遊戲語音等程式把它當成「麥克風」聽到。需要時也能同時從自己的喇叭或耳機聽到（本地監聽）。
 
-<!-- 建議在這裡放一張主視窗截圖，例如：![主視窗](docs/screenshot.png) -->
-
 ```
 輸入文字 ──► SAPI 發音人 ──► CABLE Input ══(VB-CABLE)══► CABLE Output ──► Discord 等程式的「麥克風」
                    │
                    └──► （選用）本地喇叭／耳機監聽
 ```
+
+## 程式截圖
+<img width="591" height="692" alt="SAPI虛擬麥克風語音輸出工具" src="https://github.com/user-attachments/assets/f3875782-cbe3-46ee-9c0d-b0776d94e210" />
 
 ## 功能
 
