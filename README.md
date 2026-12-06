@@ -36,7 +36,7 @@
 
 - Windows 10 1607（含）以上
 - [VB-CABLE Driver](https://vb-audio.com/Cable/)（虛擬音效線）
-- 要自行編譯時：Visual Studio（含 C++ 桌面開發工具，需要 `cl.exe` 與 `rc.exe`）
+- 要自行編譯時：Visual Studio 2022 以上（含「使用 C++ 的桌面開發」工作負載）
 
 ## 下載
 
@@ -57,24 +57,19 @@
 | 檔案 | 說明 |
 | --- | --- |
 | `SapiTtsTool.cpp` | 主程式（單一原始碼檔） |
-| `resource.rc` / `resource.res` / `app.ico` | 圖示資源 |
-| `build.bat` | 建置腳本 |
+| `resource.rc` / `app.ico` | 圖示資源（`resource.res` 由 `build.bat` 建置時產生） |
+| `build.bat` | 建置腳本（雙擊即可，自動載入 x64 環境） |
 | `Unlock_TW_Voices.reg` | 解鎖台灣 OneCore 發音人的登錄檔（見下方「發音人擴充」） |
 | `Unlock_TW_Voices_Remove.reg` | 上述登錄檔的還原檔 |
 
 建置步驟：
 
-1. 開啟 **x64 Native Tools Command Prompt for VS**。
-   > 一般的「Developer Command Prompt for VS」預設是 32 位元（x86）環境，用它建置出來的是 **32 位元**程式；要 64 位元版請務必用 x64 Native Tools。`build.bat` 會顯示目前的目標架構，不是 x64 時會提出警告。
-2. 切換到專案資料夾，執行：
+1. 直接**雙擊 `build.bat`**。腳本會自動找到已安裝的 Visual Studio（Community／Professional／Enterprise／Build Tools），載入 **x64** C++ 環境後建置，不需要先開「Developer Command Prompt」。
+   - 如果 `SapiTtsTool.exe` 正在執行，腳本會先把它關閉再建置。
+2. 成功後會產生 `SapiTtsTool.exe`，並自動清除建置過程產生的 `.obj` 與 `.manifest` 暫存檔。執行檔是 64 位元、靜態連結 C++ 執行階段（`/MT`，不需要另外安裝 Visual C++ Redistributable），manifest 已內嵌在 exe 裡，單獨複製這個 exe 也能使用新式控制項外觀。
+3. 執行後可在「工作管理員」確認位元數：程式名稱後面沒有「(32 位元)」就是 64 位元版。
 
-   ```bat
-   build.bat
-   ```
-
-3. 成功後會產生 `SapiTtsTool.exe`。執行後可在「工作管理員」確認位元數：程式名稱後面沒有「(32 位元)」就是 64 位元版。建置時使用 `/MT` 靜態連結 C++ 執行階段，執行時不需要另外安裝 Visual C++ Redistributable。
-
-> **注意位元數**：SAPI 發音人分 32 位元與 64 位元兩套註冊。用 x64 命令提示字元建置的程式只看得到 64 位元的發音人，x86 則只看得到 32 位元的。本專案的 `.reg` 檔兩套都會註冊；使用 NaturalVoiceSAPIAdapter 時請安裝與本程式相同位元數的版本（建議兩個都裝）。
+> **注意位元數**：SAPI 發音人分 32 位元與 64 位元兩套註冊。本專案以 x64 建置，只看得到 64 位元的發音人。`.reg` 檔兩套都會註冊；使用 NaturalVoiceSAPIAdapter 時請安裝 64 位元版（建議兩個都裝）。
 
 ## 設定 VB-CABLE
 
