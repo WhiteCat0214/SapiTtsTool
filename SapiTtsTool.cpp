@@ -99,6 +99,7 @@ HRESULT MySpGetDescription(ISpObjectToken* pToken, WCHAR** ppszDescription) {
 #define WM_MIC_VOLUME_CHANGED    (WM_USER + 104)
 #define IDT_DEVICE_REFRESH  1
 #define IDT_LEVEL_METER     2
+#define IDT_AMP_PLAY        3
 
 struct AudioDeviceInfo {
     std::wstring id;
@@ -124,6 +125,37 @@ HWND hComboVoices, hSliderRate, hSliderVol, hLabelRate, hLabelVol, hEditText;
 HWND hBtnSpeakStop, hBtnClear, hBtnPreview, hChkVirtual;
 HWND hLabelMicVol, hSliderMicVol, hChkMicMute, hLevelMeter;
 
+// ----------------------------------------------------------------------------
+// 音量放大 (> 100%) 用的狀態，實作見「音量放大」區段
+// ----------------------------------------------------------------------------
+struct AmpEvent {
+    ULONGLONG offset;     // SAPI 事件在輸出串流中的位移
+    ULONG charPos;        // 對應文字框中的字元位置
+    ULONG charLen;
+};
+struct AmpRenderer {
+    IAudioClient* client = nullptr;
+    IAudioRenderClient* render = nullptr;
+    UINT32 bufFrames = 0;
+    UINT64 posFrames = 0;     // 已寫入裝置緩衝區的幀數
+    bool started = false;
+};
+enum { AMP_IDLE = 0, AMP_SYNTH = 1, AMP_PLAY = 2 };
+int g_ampPhase = AMP_IDLE;          // 閒置 / 合成中 / 播放中
+bool g_ampIsPreview = false;        // true：預覽 (只送到本地喇叭)
+float g_ampGain = 1.0f;
+ULONG g_ampStreamNum = 0;           // 合成的 SAPI stream 編號，用來忽略舊事件
+ULONGLONG g_ampEndOffset = 0;       // END_INPUT_STREAM 的位移 (與事件位移同單位)
+std::wstring g_ampTargetId, g_ampMonitorId;
+ISpStream* g_pAmpSpStream = nullptr;
+IStream* g_pAmpMem = nullptr;
+std::vector<short> g_ampPcm;        // 48 kHz / 16 bit / 雙聲道交錯樣本
+std::vector<AmpEvent> g_ampEvents;
+size_t g_ampNextEvent = 0;
+AmpRenderer g_amp[2];
+int g_ampCount = 0;
+void AmpCleanup();
+
 // ============================================================================
 // 狀態切換輔助函式：更新「開始發話 / 停止」按鈕與清除反白
 // ============================================================================
@@ -139,7 +171,13 @@ void SetPreviewState(bool previewing) {
 
 // 中斷預覽：只清除本地監聽用的 voice
 void StopPreview() {
+    bool wasAmpPreview = (g_ampPhase != AMP_IDLE) && g_ampIsPreview;
     SetPreviewState(false);
+    if (wasAmpPreview) {
+        // 放大模式的預覽是用主 voice 合成、自己播放的
+        AmpCleanup();
+        if (g_pVoiceMain) g_pVoiceMain->Speak(nullptr, SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
+    }
     if (g_pVoiceMonitor) g_pVoiceMonitor->Speak(nullptr, SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
 }
 
@@ -161,6 +199,7 @@ void HandleSapiEvents();
 void StopAllSpeech() {
     SetSpeakingState(false);
     SetPreviewState(false);
+    AmpCleanup();     // 先結束放大模式的播放，再清除 voice 的佇列
     if (g_pVoiceMain) g_pVoiceMain->Speak(nullptr, SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
     if (g_pVoiceMonitor) g_pVoiceMonitor->Speak(nullptr, SPF_ASYNC | SPF_PURGEBEFORESPEAK, nullptr);
     HandleSapiEvents();
@@ -730,8 +769,286 @@ void ApplyVoiceSettings(ISpVoice* pVoice) {
     }
     long rate = (long)SendMessage(hSliderRate, TBM_GETPOS, 0, 0);
     USHORT vol = (USHORT)SendMessage(hSliderVol, TBM_GETPOS, 0, 0);
+    if (vol > 100) vol = 100;      // SAPI 的音量上限是 100；超過的部分由「音量放大」以軟體處理
     pVoice->SetRate(rate);
     pVoice->SetVolume(vol);
+}
+
+// ============================================================================
+// 音量放大 (101% ~ 200%)
+// SAPI 的 SetVolume 最大只有 100，要更大聲只能自己放大波形。流程：
+//   主 voice 合成到記憶體 (48 kHz / 16 bit / 雙聲道 PCM) → 放大並軟性限幅 →
+//   以 WASAPI 同一份資料播放到目標裝置 (及本地喇叭)。
+// 音量 <= 100% 時完全不走這條路徑，維持原本直接輸出到裝置的方式。
+// ============================================================================
+static WAVEFORMATEX AmpFormat() {
+    WAVEFORMATEX f = {};
+    f.wFormatTag = WAVE_FORMAT_PCM;
+    f.nChannels = 2;
+    f.nSamplesPerSec = 48000;
+    f.wBitsPerSample = 16;
+    f.nBlockAlign = 4;
+    f.nAvgBytesPerSec = 48000 * 4;
+    f.cbSize = 0;
+    return f;
+}
+
+static void AmpReleaseRenderer(AmpRenderer& r) {
+    if (r.client) r.client->Stop();
+    if (r.render) r.render->Release();
+    if (r.client) r.client->Release();
+    r = AmpRenderer();
+}
+
+// 停止並釋放放大模式的所有資源 (不改動按鈕狀態)
+void AmpCleanup() {
+    if (hEditText) KillTimer(GetParent(hEditText), IDT_AMP_PLAY);
+    for (int i = 0; i < 2; i++) AmpReleaseRenderer(g_amp[i]);
+    g_ampCount = 0;
+    if (g_pAmpSpStream) { g_pAmpSpStream->Release(); g_pAmpSpStream = nullptr; }
+    if (g_pAmpMem) { g_pAmpMem->Release(); g_pAmpMem = nullptr; }
+    std::vector<short>().swap(g_ampPcm);
+    g_ampEvents.clear();
+    g_ampNextEvent = 0;
+    g_ampEndOffset = 0;
+    g_ampPhase = AMP_IDLE;
+}
+
+// 結束放大模式並還原按鈕狀態 (自然播放完畢時呼叫)
+static void AmpFinish() {
+    bool preview = g_ampIsPreview;
+    AmpCleanup();
+    if (preview) SetPreviewState(false);
+    else SetSpeakingState(false);
+}
+
+// 把 SAPI 合成出來的整段波形放大，超過滿刻度的部分用 tanh 軟性限幅，避免硬削波的爆音
+static void AmpApplyGain(std::vector<short>& pcm, float gain) {
+    const float knee = 0.7f;
+    for (size_t i = 0; i < pcm.size(); i++) {
+        float v = ((float)pcm[i] / 32768.0f) * gain;
+        float a = fabsf(v);
+        if (a > knee) {
+            float over = (a - knee) / (1.0f - knee);
+            a = knee + (1.0f - knee) * tanhf(over);
+        }
+        int o = (int)(((v < 0.0f) ? -a : a) * 32767.0f);
+        if (o > 32767) o = 32767;
+        if (o < -32768) o = -32768;
+        pcm[i] = (short)o;
+    }
+}
+
+static bool AmpOpenRenderer(const std::wstring& deviceId, AmpRenderer& r) {
+    if (deviceId.empty()) return false;
+
+    IMMDeviceEnumerator* pEnum = nullptr;
+    IMMDevice* pDev = nullptr;
+    HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                  __uuidof(IMMDeviceEnumerator), (void**)&pEnum);
+    if (SUCCEEDED(hr) && pEnum) hr = pEnum->GetDevice(deviceId.c_str(), &pDev);
+    if (SUCCEEDED(hr) && pDev) hr = pDev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&r.client);
+    if (pDev) pDev->Release();
+    if (pEnum) pEnum->Release();
+    if (FAILED(hr) || !r.client) { r = AmpRenderer(); return false; }
+
+    WAVEFORMATEX fmt = AmpFormat();
+    hr = r.client->Initialize(AUDCLNT_SHAREMODE_SHARED,
+        AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+        5000000, 0, &fmt, nullptr);       // 緩衝區 500 ms，格式轉換交給 Windows 音訊引擎
+    if (SUCCEEDED(hr)) hr = r.client->GetBufferSize(&r.bufFrames);
+    if (SUCCEEDED(hr)) hr = r.client->GetService(__uuidof(IAudioRenderClient), (void**)&r.render);
+    if (FAILED(hr)) { AmpReleaseRenderer(r); return false; }
+
+    r.posFrames = 0;
+    r.started = false;
+    return true;
+}
+
+// 計時器呼叫：把波形餵給各輸出裝置、依播放進度反白字詞、播完時收尾
+void AmpPump() {
+    if (g_ampPhase != AMP_PLAY) return;
+
+    const UINT64 totalFrames = (UINT64)(g_ampPcm.size() / 2);
+    bool allDone = true;
+    bool havePlayed = false;
+    UINT64 playedFrames = 0;
+
+    for (int i = 0; i < g_ampCount; i++) {
+        AmpRenderer& r = g_amp[i];
+        if (!r.client) continue;
+
+        UINT32 padding = 0;
+        if (FAILED(r.client->GetCurrentPadding(&padding))) {
+            AmpReleaseRenderer(r);        // 裝置失效 (被移除或重置)：放棄這個輸出，其他輸出繼續
+            continue;
+        }
+
+        UINT64 before = r.posFrames;
+        bool wrote = false;
+        if (r.posFrames < totalFrames) {
+            UINT32 avail = r.bufFrames - padding;
+            UINT64 remain = totalFrames - r.posFrames;
+            UINT32 n = (remain < (UINT64)avail) ? (UINT32)remain : avail;
+            if (n > 0) {
+                BYTE* pData = nullptr;
+                if (SUCCEEDED(r.render->GetBuffer(n, &pData)) && pData) {
+                    memcpy(pData, &g_ampPcm[(size_t)(r.posFrames * 2)], (size_t)n * 4);
+                    r.render->ReleaseBuffer(n, 0);
+                    r.posFrames += n;
+                    wrote = true;
+                }
+            }
+        }
+        if (!r.started && r.posFrames > 0) {
+            if (SUCCEEDED(r.client->Start())) r.started = true;
+        }
+
+        if (wrote || r.posFrames < totalFrames || padding > 0) allDone = false;
+        if (!havePlayed) {
+            playedFrames = (before > padding) ? (before - padding) : 0;
+            havePlayed = true;
+        }
+    }
+
+    if (!havePlayed) {      // 所有輸出裝置都失效了
+        AmpFinish();
+        return;
+    }
+
+    // 依播放進度反白字詞：事件位移換算成「佔整段的比例」，與位移的單位無關
+    double totalUnits = (g_ampEndOffset > 0) ? (double)g_ampEndOffset : (double)totalFrames * 4.0;
+    while (g_ampNextEvent < g_ampEvents.size()) {
+        const AmpEvent& ev = g_ampEvents[g_ampNextEvent];
+        double frame = (totalUnits > 0.0) ? ((double)ev.offset / totalUnits * (double)totalFrames) : 0.0;
+        if (frame > (double)playedFrames) break;
+        SendMessage(hEditText, EM_SETSEL, (WPARAM)ev.charPos, (LPARAM)(ev.charPos + ev.charLen));
+        SendMessage(hEditText, EM_SCROLLCARET, 0, 0);
+        g_ampNextEvent++;
+    }
+
+    if (allDone) AmpFinish();
+}
+
+// 合成完成 (收到 END_INPUT_STREAM)：取出波形、放大、開啟輸出裝置並開始播放
+static void AmpStartPlayback() {
+    HWND hMain = GetParent(hEditText);
+
+    if (g_pAmpSpStream) g_pAmpSpStream->Close();     // 確保資料已寫入記憶體串流
+
+    std::vector<short>().swap(g_ampPcm);
+    HGLOBAL hg = nullptr;
+    if (g_pAmpMem && SUCCEEDED(GetHGlobalFromStream(g_pAmpMem, &hg)) && hg) {
+        STATSTG st = {};
+        g_pAmpMem->Stat(&st, STATFLAG_NONAME);
+        SIZE_T size = (SIZE_T)st.cbSize.QuadPart;
+        BYTE* p = (BYTE*)GlobalLock(hg);
+        if (p && size > 0) {
+            SIZE_T off = 0;
+            // 保險：若資料開頭是 RIFF/WAVE 標頭，跳到 data 區塊
+            if (size >= 12 && memcmp(p, "RIFF", 4) == 0 && memcmp(p + 8, "WAVE", 4) == 0) {
+                SIZE_T q = 12;
+                while (q + 8 <= size) {
+                    UINT32 csz = 0;
+                    memcpy(&csz, p + q + 4, 4);
+                    if (memcmp(p + q, "data", 4) == 0) { off = q + 8; break; }
+                    q += 8 + (SIZE_T)csz + (csz & 1);
+                }
+            }
+            SIZE_T samples = (size > off) ? (size - off) / 2 : 0;
+            samples &= ~(SIZE_T)1;                 // 雙聲道：取偶數個樣本
+            if (samples > 0) {
+                g_ampPcm.resize(samples);
+                memcpy(&g_ampPcm[0], p + off, samples * 2);
+            }
+        }
+        if (p) GlobalUnlock(hg);
+    }
+    if (g_pAmpSpStream) { g_pAmpSpStream->Release(); g_pAmpSpStream = nullptr; }
+    if (g_pAmpMem) { g_pAmpMem->Release(); g_pAmpMem = nullptr; }
+
+    if (g_ampPcm.empty()) { AmpFinish(); return; }
+
+    AmpApplyGain(g_ampPcm, g_ampGain);
+
+    bool targetFailed = false;
+    g_ampCount = 0;
+    if (!g_ampTargetId.empty()) {
+        if (AmpOpenRenderer(g_ampTargetId, g_amp[g_ampCount])) g_ampCount++;
+        else targetFailed = true;
+    }
+    if (!g_ampMonitorId.empty()) {
+        if (AmpOpenRenderer(g_ampMonitorId, g_amp[g_ampCount])) g_ampCount++;
+    }
+    if (g_ampCount == 0) {
+        AmpFinish();
+        MessageBoxW(hMain, L"無法開啟輸出裝置，音量放大模式沒有聲音可以播放。\n裝置可能已被移除或停用，請重新整理裝置清單後再試。",
+                    L"錯誤", MB_ICONERROR);
+        return;
+    }
+
+    g_ampNextEvent = 0;
+    g_ampPhase = AMP_PLAY;
+    SetTimer(hMain, IDT_AMP_PLAY, 15, nullptr);
+    AmpPump();                                  // 先填滿緩衝區並開始播放
+
+    if (targetFailed && g_ampPhase == AMP_PLAY) {
+        MessageBoxW(hMain, L"目標輸出裝置目前無法使用，這次只會播放到本地喇叭。",
+                    L"輸出裝置無法使用", MB_ICONWARNING);
+    }
+}
+
+// 開始放大模式：主 voice 非同步合成到記憶體，合成完成後 (HandleSapiEvents) 才開始播放
+bool AmpBegin(const wchar_t* text, float gain, bool isPreview,
+              const std::wstring& targetId, const std::wstring& monitorId) {
+    HWND hMain = GetParent(hEditText);
+    AmpCleanup();
+    if (!g_pVoiceMain) return false;
+
+    HRESULT hr = CreateStreamOnHGlobal(nullptr, TRUE, &g_pAmpMem);
+    if (SUCCEEDED(hr)) {
+        hr = CoCreateInstance(__uuidof(SpStream), nullptr, CLSCTX_ALL, __uuidof(ISpStream), (void**)&g_pAmpSpStream);
+    }
+    if (SUCCEEDED(hr)) {
+        WAVEFORMATEX fmt = AmpFormat();
+        hr = g_pAmpSpStream->SetBaseStream(g_pAmpMem, SPDFID_WaveFormatEx, &fmt);
+    }
+    if (SUCCEEDED(hr)) hr = g_pVoiceMain->SetOutput(g_pAmpSpStream, FALSE);   // FALSE：SAPI 會把引擎輸出轉成這個格式
+    if (FAILED(hr)) {
+        AmpCleanup();
+        wchar_t errBuf[160];
+        wsprintfW(errBuf, L"無法建立放大模式的合成串流 (錯誤碼 0x%08X)。", (unsigned)hr);
+        MessageBoxW(hMain, errBuf, L"錯誤", MB_ICONERROR);
+        return false;
+    }
+
+    ApplyVoiceSettings(g_pVoiceMain);          // 音量固定 100，放大由軟體處理
+
+    g_ampGain = gain;
+    g_ampIsPreview = isPreview;
+    g_ampTargetId = targetId;
+    g_ampMonitorId = monitorId;
+    g_ampEvents.clear();
+    g_ampNextEvent = 0;
+    g_ampEndOffset = 0;
+    g_ampPhase = AMP_SYNTH;
+
+    if (isPreview) SetPreviewState(true);
+    else SetSpeakingState(true);
+
+    ULONG streamNum = 0;
+    hr = g_pVoiceMain->Speak(text, SPF_ASYNC | SPF_PURGEBEFORESPEAK | SPF_IS_NOT_XML, &streamNum);
+    if (FAILED(hr)) {
+        AmpCleanup();
+        if (isPreview) SetPreviewState(false);
+        else SetSpeakingState(false);
+        wchar_t errBuf[128];
+        wsprintfW(errBuf, L"朗讀失敗 (錯誤碼 0x%08X)。", (unsigned)hr);
+        MessageBoxW(hMain, errBuf, L"錯誤", MB_ICONERROR);
+        return false;
+    }
+    g_ampStreamNum = streamNum;
+    return true;
 }
 
 // ============================================================================
@@ -773,8 +1090,25 @@ void HandleSapiEvents() {
     SPEVENT eventItem;
     memset(&eventItem, 0, sizeof(SPEVENT));
 
+    bool ampStartPlayback = false;
+
     while (g_pVoiceMain->GetEvents(1, &eventItem, nullptr) == S_OK) {
-        if (eventItem.eEventId == SPEI_WORD_BOUNDARY) {
+        if (g_ampPhase != AMP_IDLE) {
+            // 音量放大模式：合成階段只蒐集事件，等播放時再依進度反白；播放階段忽略 voice 的事件
+            if (g_ampPhase == AMP_SYNTH && eventItem.ulStreamNum == g_ampStreamNum) {
+                if (eventItem.eEventId == SPEI_WORD_BOUNDARY) {
+                    AmpEvent ev;
+                    ev.offset = eventItem.ullAudioStreamOffset;
+                    ev.charPos = (ULONG)eventItem.lParam;
+                    ev.charLen = (ULONG)eventItem.wParam;
+                    g_ampEvents.push_back(ev);
+                } else if (eventItem.eEventId == SPEI_END_INPUT_STREAM) {
+                    g_ampEndOffset = eventItem.ullAudioStreamOffset;
+                    ampStartPlayback = true;
+                }
+            }
+        }
+        else if (eventItem.eEventId == SPEI_WORD_BOUNDARY) {
         	  if (g_isSpeaking) {
                 ULONG charPos = (ULONG)eventItem.lParam;
                 ULONG charLen = (ULONG)eventItem.wParam;
@@ -797,6 +1131,8 @@ void HandleSapiEvents() {
         }
         memset(&eventItem, 0, sizeof(SPEVENT));
     }
+
+    if (ampStartPlayback) AmpStartPlayback();
 }
 
 // 處理本地監聽 voice 的事件：只負責「預覽」的字詞反白與播放結束偵測，其餘事件一律丟棄
@@ -1084,11 +1420,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         SendMessage(hSliderRate, TBM_SETRANGE, TRUE, MAKELONG(-10, 10));
         SendMessage(hSliderRate, TBM_SETPOS, TRUE, 0);
 
-        hLabelVol = MakeLabel(L"音量: 100 (範圍 0 ~ 100)", 309, 363, 250, 22, IDC_LABEL_VOL);
+        hLabelVol = MakeLabel(L"音量: 100 (範圍 0 ~ 200)", 309, 363, 250, 22, IDC_LABEL_VOL);
         hSliderVol = CreateWindowW(TRACKBAR_CLASSW, nullptr, WS_CHILD | WS_VISIBLE | TBS_AUTOTICKS,
             S(309), S(385), S(250), S(35), hwnd, (HMENU)IDC_SLIDER_VOL, nullptr, nullptr);
-        SendMessage(hSliderVol, TBM_SETRANGE, TRUE, MAKELONG(0, 100));
-        SendMessage(hSliderVol, TBM_SETTICFREQ, 10, 0);   // 刻度每 10 一格；拖曳仍以 1 為單位
+        SendMessage(hSliderVol, TBM_SETRANGE, TRUE, MAKELONG(0, 200));   // 101 ~ 200 為軟體放大
+        SendMessage(hSliderVol, TBM_SETTICFREQ, 20, 0);   // 刻度分成 10 格 (每 20 一格)；拖曳仍以 1 為單位
         SendMessage(hSliderVol, TBM_SETPOS, TRUE, 100);
 
         // ---- 分類框 4：輸入要朗讀的文字 ----
@@ -1156,6 +1492,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (wParam == IDT_LEVEL_METER) {
             PumpLevelMeter();
         }
+        else if (wParam == IDT_AMP_PLAY) {
+            AmpPump();
+        }
         else if (wParam == IDT_DEVICE_REFRESH) {
             // 發話/預覽進行中不重建清單，等結束後的下一次計時再處理
             if (!g_isSpeaking && !g_isPreviewing) {
@@ -1218,7 +1557,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         wsprintfW(buf, L"語速: %d (範圍 -10 ~ 10)", rate);
         SetWindowTextW(hLabelRate, buf);
 
-        wsprintfW(buf, L"音量: %d (範圍 0 ~ 100)", vol);
+        wsprintfW(buf, L"音量: %d (範圍 0 ~ 200)", vol);
         SetWindowTextW(hLabelVol, buf);
         break;
     }
@@ -1303,6 +1642,27 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int len = GetWindowTextLengthW(hEditText);
             if (len <= 0) break;
 
+            int volPos = (int)SendMessage(hSliderVol, TBM_GETPOS, 0, 0);
+            if (volPos > 100) {
+                // 音量超過 100%：SAPI 本身最大只有 100，改走「先合成、軟體放大、再播放」的路徑
+                bool ampWantMon = (SendMessage(hChkMonitor, BM_GETCHECK, 0, 0) == BST_CHECKED);
+                int ampMonSel = (int)SendMessage(hComboMonitor, CB_GETCURSEL, 0, 0);
+                std::wstring ampMonId;
+                bool ampMonFailed = false;
+                if (ampWantMon) {
+                    if (ampMonSel < 0 || ampMonSel >= (int)g_activeDevices.size()) ampMonFailed = true;
+                    else if (g_activeDevices[ampMonSel].id != g_devices[devSel].id) ampMonId = g_activeDevices[ampMonSel].id;
+                }
+                std::wstring ampText(len + 1, L'\0');
+                GetWindowTextW(hEditText, &ampText[0], len + 1);
+                if (AmpBegin(ampText.c_str(), (float)volPos / 100.0f, false, g_devices[devSel].id, ampMonId) && ampMonFailed) {
+                    MessageBoxW(hwnd, L"本地監聽的喇叭目前無法使用 (可能已被移除或停用)。\n這次只會送到虛擬麥克風；已自動重新整理清單，請重新選擇喇叭。",
+                                L"本地監聽無法使用", MB_ICONWARNING);
+                    RefreshAudioDevices();
+                }
+                break;
+            }
+
             HRESULT hrBind = S_OK;
             if (!BindSapiToDevice(g_pVoiceMain, g_devices[devSel].id, &hrBind)) {
                 wchar_t errBuf[256];
@@ -1372,6 +1732,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int len = GetWindowTextLengthW(hEditText);
             if (len <= 0) break;
 
+            int previewVol = (int)SendMessage(hSliderVol, TBM_GETPOS, 0, 0);
+            if (previewVol > 100) {
+                // 音量超過 100%：用放大模式合成並只播放到本地喇叭
+                std::wstring ampText(len + 1, L'\0');
+                GetWindowTextW(hEditText, &ampText[0], len + 1);
+                AmpBegin(ampText.c_str(), (float)previewVol / 100.0f, true, std::wstring(), g_activeDevices[monSel].id);
+                break;
+            }
+
             HRESULT hrBind = S_OK;
             if (!BindSapiToDevice(g_pVoiceMonitor, g_activeDevices[monSel].id, &hrBind)) {
                 wchar_t errBuf[256];
@@ -1413,6 +1782,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
     case WM_DESTROY:
         KillTimer(hwnd, IDT_DEVICE_REFRESH);
+        AmpCleanup();
         StopLevelMeter();
         ReleaseMicVolume();
         if (g_pDevEnum && g_pNotifier) {
