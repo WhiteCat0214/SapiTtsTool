@@ -46,6 +46,8 @@
 
 ### 浮動面板
 
+<img width="476" height="104" alt="SAPI虛擬麥克風語音輸出工具_ 浮動面板" src="https://github.com/user-attachments/assets/13313f8f-f920-4a7b-a1ed-28600ccb78a8" />
+
 按「**浮動面板**」可開啟置頂的快速語音按鈕列，點按鈕朗讀、再點一次停止，且不會搶走遊戲或其他程式的焦點。
 
 - 快捷鍵組合 + `` ` `` 開關浮動面板（例如 `Ctrl`+`Alt`+`` ` ``）。組合跟著快速語音的設定，按鍵可在編輯視窗改選（符號鍵、字母、F1～F12、Insert／Delete／Home／End／Page Up／Page Down、方向鍵、數字鍵台）。
